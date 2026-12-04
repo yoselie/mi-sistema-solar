@@ -39,6 +39,8 @@ h1 { font-size: clamp(1.9rem, 5vw, 2.8rem); line-height: 1.1; margin: 0 0 8px; l
 h2 { font-size: 1.25rem; margin: 0; text-wrap: balance; }
 p { margin: 0; }
 .lead { color: var(--muted); max-width: 60ch; font-size: 1.05rem; }
+.dedicatoria { color: var(--gold); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; margin: 0 0 10px; }
+.firma { color: var(--muted); text-align: right; font-size: 1rem; }
 .step { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; }
 .step b { color: var(--gold); font-weight: 700; font-size: 1.25rem; }
 
@@ -100,6 +102,7 @@ td:first-child { white-space: nowrap; }
 
 <div class="wrap">
   <header>
+    <p class="dedicatoria">Para Gian Lucas, en su cumpleaños</p>
     <h1>Mi Sistema Solar</h1>
     <p class="lead">Este es tu propio sistema solar. Cambiá el código, tocá <b>Ejecutar</b> y mirá qué pasa. Si algo sale mal, no se rompe nada: el sistema anterior sigue andando.</p>
   </header>
@@ -170,6 +173,8 @@ td:first-child { white-space: nowrap; }
     </div>
     <p class="small">Las dos últimas, <code>lunas</code>, <code>anillos</code> y <code>reversa</code>, son opcionales. Si no las escribís, el planeta no las tiene.</p>
   </section>
+
+  <p class="firma">Con cariño, tu madrina Yoselie</p>
 </div>
 
 <script>
