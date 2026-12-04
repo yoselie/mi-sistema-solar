@@ -1,0 +1,529 @@
+<title>Mi Sistema Solar</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: una sola pantalla con 3 pasos en orden fijo: 1 Mirá (canvas), 2 Cambiá el código, 3 Desafíos.
+   Tema oscuro único a propósito (es el espacio); colores y tipografías definidos por tokens. */
+:root {
+  --bg: #0a0f1f;
+  --panel: #111a35;
+  --panel-2: #0d1530;
+  --line: #25335f;
+  --fg: #eaf0ff;
+  --muted: #a4b4de;
+  --gold: #f7b500;
+  --gold-ink: #1a1400;
+  --blue: #4a86ff;
+  --ok: #55d69a;
+  --err: #ff8a8a;
+  --font: 'Lexend', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.55;
+  padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+h1 { font-size: clamp(1.9rem, 5vw, 2.8rem); line-height: 1.1; margin: 0 0 8px; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font-size: 1.25rem; margin: 0; text-wrap: balance; }
+p { margin: 0; }
+.lead { color: var(--muted); max-width: 60ch; font-size: 1.05rem; }
+.step { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; }
+.step b { color: var(--gold); font-weight: 700; font-size: 1.25rem; }
+
+.grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+canvas#cv { width: 100%; aspect-ratio: 1 / 1; display: block; border-radius: 10px; background: #060a17; cursor: pointer; touch-action: manipulation; }
+
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+button, select, input[type="range"] { font-family: var(--font); }
+button {
+  font-size: 0.95rem; font-weight: 600; color: var(--fg);
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px;
+  padding: 10px 14px; min-height: 44px; cursor: pointer;
+}
+button:hover { border-color: var(--blue); }
+button.primary { background: var(--gold); color: var(--gold-ink); border-color: var(--gold); }
+button.primary:hover { filter: brightness(1.08); }
+button.chip { min-height: 36px; padding: 6px 12px; font-weight: 400; border-radius: 999px; }
+button.chip[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 600; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+label.inline { display: inline-flex; gap: 8px; align-items: center; color: var(--muted); font-size: 0.95rem; }
+input[type="range"] { accent-color: var(--gold); width: 140px; }
+input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--gold); flex: none; }
+
+.small { color: var(--muted); font-size: 0.9rem; }
+.label { font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+
+.info { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; min-height: 76px; }
+.info strong { font-size: 1.1rem; }
+.info ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); }
+
+textarea#codigo {
+  width: 100%; min-height: 420px; resize: vertical;
+  font-family: var(--mono); font-size: 16px; line-height: 1.55;
+  color: var(--fg); background: #070c1b; border: 1px solid var(--line); border-radius: 10px;
+  padding: 12px; tab-size: 2; white-space: pre; overflow: auto;
+}
+#estado { min-height: 1.6em; font-size: 0.95rem; }
+#estado.ok { color: var(--ok); }
+#estado.err { color: var(--err); }
+#estado small { display: block; color: var(--muted); font-family: var(--mono); margin-top: 4px; overflow-wrap: anywhere; }
+
+.retos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 10px; }
+.retos label { display: flex; gap: 12px; align-items: flex-start; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; cursor: pointer; min-width: 0; }
+.retos label:has(input:checked) { border-color: var(--ok); }
+.retos label:has(input:checked) span { color: var(--muted); }
+code { font-family: var(--mono); font-size: 0.92em; background: #070c1b; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; overflow-wrap: anywhere; }
+
+.tabla { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 520px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+td:first-child { white-space: nowrap; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Mi Sistema Solar</h1>
+    <p class="lead">Este es tu propio sistema solar. Cambiá el código, tocá <b>Ejecutar</b> y mirá qué pasa. Si algo sale mal, no se rompe nada: el sistema anterior sigue andando.</p>
+  </header>
+
+  <div class="grid">
+    <section class="panel" aria-labelledby="t1">
+      <div class="step"><b>1</b><h2 id="t1">Mirá</h2></div>
+      <canvas id="cv" role="img" aria-label="Sistema solar con una estrella en el centro y planetas que giran a su alrededor"></canvas>
+      <div class="row">
+        <button id="btnPausa" type="button">Pausar</button>
+        <label class="inline" for="vel">Velocidad
+          <input id="vel" type="range" min="0" max="3" step="0.1" value="1">
+        </label>
+        <label class="inline" for="nombres"><input id="nombres" type="checkbox" checked> Mostrar nombres</label>
+      </div>
+      <div>
+        <div class="label" style="margin-bottom:8px">Visitar un planeta</div>
+        <div class="row" id="chips"></div>
+      </div>
+      <div class="info" id="info" aria-live="polite">
+        <span class="small">Tocá un planeta en el dibujo o en la lista para ver sus datos.</span>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="t2">
+      <div class="step"><b>2</b><h2 id="t2">Cambiá el código</h2></div>
+      <p class="small">Cada planeta es una línea entre llaves <code>{ }</code>. Cambiá los números o los nombres. Cada línea termina con una coma. Después tocá <b>Ejecutar</b> (o apretá Ctrl + Enter).</p>
+      <label for="codigo" class="label">Tu código</label>
+      <textarea id="codigo" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
+      <div class="row">
+        <button id="btnEjecutar" class="primary" type="button">Ejecutar</button>
+        <button id="btnCopiar" type="button">Copiar mi código</button>
+      </div>
+      <div id="estado" role="status"></div>
+      <div>
+        <div class="label" style="margin-bottom:8px">Empezar desde otro ejemplo</div>
+        <div class="row">
+          <button class="chip" type="button" data-ej="real">Sistema solar real</button>
+          <button class="chip" type="button" data-ej="boca">Sistema Boca</button>
+          <button class="chip" type="button" data-ej="vacio">Empezar de cero</button>
+        </div>
+        <p class="small" id="avisoEj" style="margin-top:8px"></p>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel" aria-labelledby="t3">
+    <div class="step"><b>3</b><h2 id="t3">Desafíos</h2><span class="small" id="cuenta"></span></div>
+    <ul class="retos" id="retos"></ul>
+  </section>
+
+  <section class="panel" aria-labelledby="t4">
+    <h2 id="t4">Qué significa cada palabra</h2>
+    <div class="tabla">
+      <table>
+        <thead><tr><th>Palabra</th><th>Qué hace</th><th>Valores</th></tr></thead>
+        <tbody>
+          <tr><td><code>nombre</code></td><td>El nombre que aparece en el dibujo</td><td>Texto entre comillas: <code>"Marte"</code></td></tr>
+          <tr><td><code>tamaño</code></td><td>Qué tan grande es</td><td>De 1 a 30</td></tr>
+          <tr><td><code>distancia</code></td><td>Qué tan lejos está de la estrella</td><td>De 1 a 100</td></tr>
+          <tr><td><code>velocidad</code></td><td>Qué tan rápido da vueltas</td><td>De 0.1 a 5</td></tr>
+          <tr><td><code>color</code></td><td>El color del planeta</td><td><code>"red"</code>, <code>"hotpink"</code> o un código como <code>"#4f9dff"</code></td></tr>
+          <tr><td><code>lunas</code></td><td>Cuántas lunas tiene</td><td>De 0 a 8</td></tr>
+          <tr><td><code>anillos</code></td><td>Si tiene anillos</td><td><code>true</code> (sí) o <code>false</code> (no)</td></tr>
+          <tr><td><code>reversa</code></td><td>Si gira para el otro lado</td><td><code>true</code> (sí) o <code>false</code> (no)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small">Las dos últimas, <code>lunas</code>, <code>anillos</code> y <code>reversa</code>, son opcionales. Si no las escribís, el planeta no las tiene.</p>
+  </section>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- Ejemplos ---------- */
+  var EJEMPLOS = {
+    real:
+'// Sistema solar real (los tamaños y distancias están simplificados)\n' +
+'let estrella = { nombre: "Sol", tamaño: 28, color: "#ffc93c" };\n\n' +
+'let planetas = [\n' +
+'  { nombre: "Mercurio", tamaño: 4,  distancia: 12, velocidad: 4.1,  color: "#b5b5b5" },\n' +
+'  { nombre: "Venus",    tamaño: 7,  distancia: 20, velocidad: 3.2,  color: "#e8c382" },\n' +
+'  { nombre: "Tierra",   tamaño: 7,  distancia: 30, velocidad: 2.5,  color: "#4f9dff", lunas: 1 },\n' +
+'  { nombre: "Marte",    tamaño: 5,  distancia: 40, velocidad: 2.0,  color: "#e2603f", lunas: 2 },\n' +
+'  { nombre: "Júpiter",  tamaño: 18, distancia: 56, velocidad: 1.1,  color: "#d9a066", lunas: 4 },\n' +
+'  { nombre: "Saturno",  tamaño: 15, distancia: 72, velocidad: 0.8,  color: "#e6d29a", lunas: 3, anillos: true },\n' +
+'  { nombre: "Urano",    tamaño: 10, distancia: 86, velocidad: 0.55, color: "#8fe0e6" },\n' +
+'  { nombre: "Neptuno",  tamaño: 10, distancia: 98, velocidad: 0.4,  color: "#4a6bff" },\n' +
+'];\n',
+    boca:
+'// Sistema Boca: la estrella es la cancha y cada planeta es parte del equipo\n' +
+'let estrella = { nombre: "La Bombonera", tamaño: 26, color: "#f7b500" };\n\n' +
+'let planetas = [\n' +
+'  { nombre: "El Arquero", tamaño: 8,  distancia: 20, velocidad: 3.0, color: "#103f91" },\n' +
+'  { nombre: "El Nueve",   tamaño: 9,  distancia: 38, velocidad: 2.2, color: "#f7b500", lunas: 1 },\n' +
+'  { nombre: "La Doce",    tamaño: 16, distancia: 60, velocidad: 1.3, color: "#2f6fe0", lunas: 3 },\n' +
+'  { nombre: "La Copa",    tamaño: 11, distancia: 82, velocidad: 0.8, color: "#ffd84d", anillos: true },\n' +
+'];\n',
+    vacio:
+'// Tu sistema, desde cero\n' +
+'let estrella = { nombre: "Mi estrella", tamaño: 24, color: "#ffffff" };\n\n' +
+'let planetas = [\n' +
+'  { nombre: "Mi primer planeta", tamaño: 8, distancia: 40, velocidad: 2, color: "#ff6bd6" },\n' +
+'];\n'
+  };
+
+  var RETOS = [
+    'Cambiá el color de un planeta. Probá con <code>"red"</code> o <code>"hotpink"</code>.',
+    'Dale una luna a un planeta: agregá <code>lunas: 1</code> en su línea.',
+    'Hacé que un planeta gire para el otro lado: agregá <code>reversa: true</code>.',
+    'Ponele anillos a un planeta: agregá <code>anillos: true</code>.',
+    'Inventá un planeta con tu nombre. Copiá una línea de planeta, pegala abajo y cambiá los datos. Cada línea termina con una coma.',
+    'Cambiá el nombre, el tamaño y el color de la estrella.',
+    'Armá un sistema con 10 planetas.',
+    'Desafío grande: armá un sistema donde cada planeta sea un equipo de fútbol.'
+  ];
+
+  /* ---------- Utilidades ---------- */
+  function $(s) { return document.querySelector(s); }
+  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+  function num(v, def, min, max) { v = Number(v); if (!isFinite(v)) v = def; return Math.min(max, Math.max(min, v)); }
+  function color(c, def) { return (typeof c === 'string' && window.CSS && CSS.supports('color', c)) ? c : def; }
+
+  /* ---------- Leer el código de la persona ---------- */
+  function leer(texto) {
+    var f = new Function(texto + '\n;return { estrella: (typeof estrella === "undefined" ? null : estrella), planetas: (typeof planetas === "undefined" ? null : planetas) };');
+    var r = f();
+    if (!r.estrella || typeof r.estrella !== 'object') throw new Error('Falta la línea que empieza con: let estrella = ...');
+    if (!Array.isArray(r.planetas)) throw new Error('Falta la lista de planetas: let planetas = [ ... ];');
+    if (r.planetas.length > 30) throw new Error('Hay demasiados planetas. El máximo es 30.');
+    var e = r.estrella;
+    var estrellaOk = {
+      nombre: String(e.nombre == null ? 'Estrella' : e.nombre).slice(0, 30),
+      tamaño: num(e.tamaño, 24, 5, 40),
+      color: color(e.color, '#ffc93c')
+    };
+    var lista = r.planetas.map(function (p, i) {
+      if (!p || typeof p !== 'object') throw new Error('El planeta número ' + (i + 1) + ' no está bien escrito. Tiene que ir entre llaves { }.');
+      return {
+        nombre: String(p.nombre == null ? 'Planeta ' + (i + 1) : p.nombre).slice(0, 30),
+        tamaño: num(p.tamaño, 8, 1, 30),
+        distancia: num(p.distancia, 20 + i * 10, 1, 100),
+        velocidad: num(p.velocidad, 1, 0.1, 5),
+        color: color(p.color, '#cccccc'),
+        lunas: Math.round(num(p.lunas, 0, 0, 8)),
+        anillos: p.anillos === true,
+        reversa: p.reversa === true,
+        fase: i * 1.7
+      };
+    });
+    return { estrella: estrellaOk, planetas: lista };
+  }
+
+  /* ---------- Estado ---------- */
+  var sistema = null;
+  var tiempo = 0;
+  var pausado = false;
+  var vel = 1;
+  var verNombres = true;
+  var elegido = -1;
+  var posiciones = [];
+
+  var cv = $('#cv'), ctx = cv.getContext('2d');
+  var W = 300, H = 300, estrellas = [];
+
+  function resize() {
+    var r = cv.getBoundingClientRect();
+    if (!r.width) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = r.width; H = r.height;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    estrellas = [];
+    var s = 7;
+    for (var i = 0; i < 140; i++) {
+      s = (s * 9301 + 49297) % 233280;
+      var x = s / 233280;
+      s = (s * 9301 + 49297) % 233280;
+      var y = s / 233280;
+      s = (s * 9301 + 49297) % 233280;
+      estrellas.push({ x: x, y: y, r: 0.4 + (s / 233280) * 1.1, a: 0.25 + (s / 233280) * 0.55 });
+    }
+    dibujar();
+  }
+
+  /* ---------- Dibujo ---------- */
+  function dibujar() {
+    if (!sistema) return;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#060a17';
+    ctx.fillRect(0, 0, W, H);
+    for (var i = 0; i < estrellas.length; i++) {
+      var st = estrellas[i];
+      ctx.globalAlpha = st.a;
+      ctx.fillStyle = '#dfe8ff';
+      ctx.beginPath(); ctx.arc(st.x * W, st.y * H, st.r, 0, 6.2832); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    var cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2;
+    var sc = R / 300;
+    var est = sistema.estrella;
+    var sunR = est.tamaño * 1.1 * sc;
+    var rMax = R * 0.86;
+
+    // órbitas
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(150,175,255,0.18)';
+    var radios = sistema.planetas.map(function (p) { return sunR + 14 + (p.distancia / 100) * (rMax - sunR - 14); });
+    radios.forEach(function (r) { ctx.beginPath(); ctx.arc(cx, cy, r, 0, 6.2832); ctx.stroke(); });
+
+    // estrella
+    ctx.save();
+    ctx.shadowColor = est.color; ctx.shadowBlur = sunR * 1.1;
+    ctx.fillStyle = est.color;
+    ctx.beginPath(); ctx.arc(cx, cy, sunR, 0, 6.2832); ctx.fill();
+    ctx.restore();
+    if (verNombres) etiqueta(est.nombre, cx, cy + sunR + 16);
+
+    // planetas
+    posiciones = [];
+    sistema.planetas.forEach(function (p, i) {
+      var ang = p.fase + tiempo * p.velocidad * 0.3 * (p.reversa ? -1 : 1);
+      var x = cx + Math.cos(ang) * radios[i];
+      var y = cy + Math.sin(ang) * radios[i];
+      var px = Math.max(2.5, p.tamaño * 0.8 * sc);
+      posiciones.push({ x: x, y: y, r: px });
+
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(x, y, px, 0, 6.2832); ctx.fill();
+      var g = ctx.createRadialGradient(x - px * 0.35, y - px * 0.35, px * 0.1, x, y, px);
+      g.addColorStop(0, 'rgba(255,255,255,0.35)');
+      g.addColorStop(1, 'rgba(0,0,0,0.5)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, px, 0, 6.2832); ctx.fill();
+
+      if (p.anillos) {
+        ctx.strokeStyle = 'rgba(235,225,190,0.8)';
+        ctx.lineWidth = Math.max(1.5, px * 0.28);
+        ctx.beginPath(); ctx.ellipse(x, y, px * 2.0, px * 0.7, -0.4, 0, 6.2832); ctx.stroke();
+      }
+      for (var j = 0; j < p.lunas; j++) {
+        var ma = tiempo * (2.2 + j * 0.9) + j * 2.1;
+        var mr = px + 5 * sc + j * 4.5 * sc;
+        ctx.fillStyle = '#d7dceb';
+        ctx.beginPath(); ctx.arc(x + Math.cos(ma) * mr, y + Math.sin(ma) * mr, Math.max(1.4, 1.8 * sc), 0, 6.2832); ctx.fill();
+      }
+      if (i === elegido) {
+        ctx.strokeStyle = '#f7b500'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.arc(x, y, px + 9 + p.lunas * 4.5 * sc, 0, 6.2832); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      if (verNombres) etiqueta(p.nombre, x, y - px - 10 - (p.lunas ? p.lunas * 3 : 0));
+    });
+  }
+
+  function etiqueta(t, x, y) {
+    ctx.font = '600 ' + Math.max(11, Math.min(14, W / 46)) + 'px Lexend, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 3; ctx.strokeStyle = '#060a17';
+    ctx.strokeText(t, x, y);
+    ctx.fillStyle = '#d6e2ff';
+    ctx.fillText(t, x, y);
+  }
+
+  var ultimo = 0;
+  function cuadro(ts) {
+    var dt = Math.min(0.05, (ts - ultimo) / 1000 || 0);
+    ultimo = ts;
+    if (!pausado) tiempo += dt * vel;
+    dibujar();
+    requestAnimationFrame(cuadro);
+  }
+
+  /* ---------- Elegir planeta ---------- */
+  function elegir(i) {
+    elegido = i;
+    var info = $('#info');
+    info.textContent = '';
+    if (i < 0 || !sistema.planetas[i]) {
+      var s = document.createElement('span'); s.className = 'small';
+      s.textContent = 'Tocá un planeta en el dibujo o en la lista para ver sus datos.';
+      info.appendChild(s);
+    } else {
+      var p = sistema.planetas[i];
+      var t = document.createElement('strong'); t.textContent = p.nombre;
+      var ul = document.createElement('ul');
+      var datos = [
+        'Tamaño: ' + p.tamaño + ' (de 1 a 30)',
+        'Distancia a ' + sistema.estrella.nombre + ': ' + p.distancia + ' (de 1 a 100)',
+        'Velocidad: ' + p.velocidad,
+        'Lunas: ' + p.lunas
+      ];
+      if (p.anillos) datos.push('Tiene anillos');
+      if (p.reversa) datos.push('Gira para el otro lado');
+      datos.forEach(function (d) { var li = document.createElement('li'); li.textContent = d; ul.appendChild(li); });
+      info.appendChild(t); info.appendChild(ul);
+    }
+    document.querySelectorAll('#chips .chip').forEach(function (b, k) { b.setAttribute('aria-pressed', k === i ? 'true' : 'false'); });
+  }
+
+  function armarChips() {
+    var c = $('#chips'); c.textContent = '';
+    sistema.planetas.forEach(function (p, i) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip'; b.textContent = p.nombre; b.setAttribute('aria-pressed', 'false');
+      b.addEventListener('click', function () { elegir(elegido === i ? -1 : i); });
+      c.appendChild(b);
+    });
+  }
+
+  cv.addEventListener('pointerdown', function (e) {
+    var r = cv.getBoundingClientRect();
+    var x = e.clientX - r.left, y = e.clientY - r.top;
+    var mejor = -1, md = 1e9;
+    posiciones.forEach(function (p, i) {
+      var d = Math.hypot(p.x - x, p.y - y);
+      if (d < p.r + 14 && d < md) { md = d; mejor = i; }
+    });
+    elegir(mejor === elegido ? -1 : mejor);
+  });
+
+  /* ---------- Ejecutar ---------- */
+  var ta = $('#codigo'), estado = $('#estado');
+
+  function ejecutar(texto) {
+    estado.className = ''; estado.textContent = '';
+    try {
+      var nuevo = leer(texto);
+      var nombrePrevio = (elegido >= 0 && sistema) ? sistema.planetas[elegido].nombre : null;
+      sistema = nuevo;
+      armarChips();
+      var idx = nombrePrevio ? sistema.planetas.findIndex(function (p) { return p.nombre === nombrePrevio; }) : -1;
+      elegir(idx);
+      estado.className = 'ok';
+      estado.textContent = 'Listo. Tu sistema tiene ' + sistema.planetas.length + (sistema.planetas.length === 1 ? ' planeta.' : ' planetas.');
+      store('ms_codigo', texto);
+      return true;
+    } catch (err) {
+      estado.className = 'err';
+      var ayuda = (err instanceof SyntaxError)
+        ? 'Hay algo mal escrito. Revisá que no falte una coma, una comilla o una llave.'
+        : err.message;
+      estado.textContent = ayuda + ' El sistema anterior sigue andando.';
+      if (err instanceof SyntaxError) {
+        var s = document.createElement('small'); s.textContent = err.message; estado.appendChild(s);
+      }
+      return false;
+    }
+  }
+
+  $('#btnEjecutar').addEventListener('click', function () { ejecutar(ta.value); });
+  ta.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); ejecutar(ta.value); }
+  });
+
+  $('#btnCopiar').addEventListener('click', function () {
+    function plan() { ta.focus(); ta.select(); estado.className = 'ok'; estado.textContent = 'Está seleccionado. Copialo con Ctrl + C.'; }
+    try {
+      navigator.clipboard.writeText(ta.value).then(function () { estado.className = 'ok'; estado.textContent = 'Código copiado.'; }, plan);
+    } catch (e) { plan(); }
+  });
+
+  /* ---------- Ejemplos con aviso antes de borrar ---------- */
+  var cargado = '';
+  var pendiente = null, timer = null;
+  var aviso = $('#avisoEj');
+  function cargarEj(k) { ta.value = EJEMPLOS[k]; cargado = ta.value; ejecutar(ta.value); aviso.textContent = ''; pendiente = null; }
+  document.querySelectorAll('[data-ej]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var k = b.getAttribute('data-ej');
+      var modificado = ta.value !== cargado;
+      if (modificado && pendiente !== k) {
+        pendiente = k;
+        aviso.textContent = 'Ojo: si seguís, se borra lo que escribiste. Tocá de nuevo el mismo botón para seguir, o usá "Copiar mi código" antes.';
+        clearTimeout(timer);
+        timer = setTimeout(function () { pendiente = null; aviso.textContent = ''; }, 8000);
+        return;
+      }
+      cargarEj(k);
+    });
+  });
+
+  /* ---------- Controles ---------- */
+  $('#btnPausa').addEventListener('click', function () {
+    pausado = !pausado;
+    this.textContent = pausado ? 'Seguir' : 'Pausar';
+  });
+  $('#vel').addEventListener('input', function () { vel = Number(this.value); });
+  $('#nombres').addEventListener('change', function () { verNombres = this.checked; dibujar(); });
+
+  /* ---------- Desafíos ---------- */
+  var hechos = [];
+  try { hechos = JSON.parse(store('ms_retos') || '[]'); } catch (e) { hechos = []; }
+  if (!Array.isArray(hechos)) hechos = [];
+  function cuenta() { $('#cuenta').textContent = hechos.length + ' de ' + RETOS.length + ' hechos'; }
+  RETOS.forEach(function (t, i) {
+    var li = document.createElement('li');
+    var lb = document.createElement('label');
+    var cb = document.createElement('input'); cb.type = 'checkbox'; cb.id = 'reto' + i; cb.checked = hechos.indexOf(i) >= 0;
+    var sp = document.createElement('span'); sp.innerHTML = t;
+    cb.addEventListener('change', function () {
+      hechos = hechos.filter(function (n) { return n !== i; });
+      if (cb.checked) hechos.push(i);
+      store('ms_retos', JSON.stringify(hechos));
+      cuenta();
+    });
+    lb.appendChild(cb); lb.appendChild(sp); li.appendChild(lb);
+    $('#retos').appendChild(li);
+  });
+  cuenta();
+
+  /* ---------- Inicio ---------- */
+  var guardado = store('ms_codigo');
+  ta.value = guardado || EJEMPLOS.real;
+  cargado = guardado ? '' : ta.value;
+  if (!ejecutar(ta.value)) { ta.value = EJEMPLOS.real; cargado = ta.value; ejecutar(ta.value); }
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    pausado = true; $('#btnPausa').textContent = 'Seguir';
+  }
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(cv); else window.addEventListener('resize', resize);
+  resize();
+  requestAnimationFrame(cuadro);
+})();
+</script>
